@@ -38,7 +38,11 @@ The backend still listens on `127.0.0.1:8000`, but only the Next.js server talks
 `/api/v1/*`, `/health`, `/docs`, `/redoc` and `/openapi.json` are proxied, so the browser
 uses one origin and no CORS configuration is involved.
 
-Stop everything with `.\stop.ps1`.
+Stop everything with `.\stop.ps1`, or double-click **`stop.bat`**. Both scripts accept no
+arguments and work from any directory, because they resolve paths relative to themselves.
+
+Beyond the app itself, the same origin also serves `/robots.txt`, `/sitemap.xml`,
+`/manifest.webmanifest` and a generated 1200×630 social image at `/opengraph-image`.
 
 ### Manual start (any OS)
 
@@ -168,6 +172,55 @@ The URL is normalised to `postgresql+asyncpg://` and `sslmode` is translated for
 - **Backend** → Render / Railway / Fly.io: set the env vars above, run `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 - **Database** → Supabase Postgres.
 
+#### Docker
+
+`backend/Dockerfile` builds a slim, non-root image with a `/health` health check:
+
+```bash
+docker build -t weather-intel-api ./backend
+docker run --rm -p 8000:8000 --env-file backend/.env weather-intel-api
+```
+
+#### Render blueprint
+
+`render.yaml` describes the backend as a free Docker web service with `/health` as the health
+check. Create a Blueprint from the repo in Render, then fill in the `sync: false` secrets
+(`DATABASE_URL`, `FRONTEND_ORIGINS`, optional provider keys) in the dashboard.
+
+#### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+- backend unit tests (`pytest tests/test_units.py`)
+- frontend type check (`npm run lint`) and production build (`npm run build`)
+
+The live-provider integration tests are deliberately excluded from the default run so an
+upstream outage can never block a merge; trigger them manually with **Run workflow**.
+
+---
+
+## Site metadata
+
+| Path | Purpose |
+|---|---|
+| `/robots.txt` | Crawl rules and sitemap pointer |
+| `/sitemap.xml` | Dashboard, map and data pages |
+| `/manifest.webmanifest` | Installable PWA metadata and theme colours |
+| `/opengraph-image` | Generated 1200×630 PNG for social previews |
+| `/icon.svg` | App icon |
+
+The canonical origin comes from `NEXT_PUBLIC_SITE_URL`; it defaults to `http://localhost:3000`.
+
+## Error handling
+
+- `app/not-found.tsx` — branded 404 with links back into the app.
+- `app/error.tsx` — recoverable runtime error with a retry action and the Next.js digest.
+- `app/global-error.tsx` — minimal fatal-error screen that renders without the app shell.
+- `app/loading.tsx` — skeleton that matches the dashboard layout during navigation.
+
+If the FastAPI process is unreachable, the API client replaces the raw proxy failure with a
+plain-language message telling you to start the backend.
+
 ---
 
 ## Testing
@@ -213,12 +266,16 @@ weather-intel/
 │  ├─ tests/                  unit + live integration tests
 │  └─ requirements.txt
 ├─ frontend/
-│  ├─ app/                    layout, dashboard, map, about, design tokens
+│  ├─ app/                    layout, dashboard, map, about, error/404/loading, metadata
 │  ├─ components/             shell, search, weather cards, map, UI primitives
 │  ├─ lib/                    typed API client, hooks, formatting, scales
 │  ├─ e2e/                    Playwright specs
 │  └─ scripts/                MapLibre worker copy
+├─ backend/Dockerfile         Production image for the API
+├─ render.yaml                Render blueprint (backend web service)
+├─ .github/workflows/ci.yml   Tests + typecheck + build on push/PR
 ├─ start.ps1 / stop.ps1 / verify.ps1
+├─ start.bat / stop.bat       Double-click wrappers (bypass script policy)
 └─ README.md
 ```
 

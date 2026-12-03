@@ -4,7 +4,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { AppShell } from "@/components/shell/AppShell";
 
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: {
     default: "Stratos — Worldwide Weather Intelligence",
     template: "%s · Stratos",
@@ -14,12 +17,15 @@ export const metadata: Metadata = {
   applicationName: "Stratos",
   keywords: ["weather", "forecast", "air quality", "weather map", "worldwide weather", "AI weather"],
   authors: [{ name: "Stratos" }],
+  alternates: { canonical: "/" },
+  manifest: "/manifest.webmanifest",
   openGraph: {
     title: "Stratos — Worldwide Weather Intelligence",
     description:
       "Real observations and forecasts for every city on Earth, with an interactive global weather map and data-grounded AI briefings.",
     type: "website",
     siteName: "Stratos",
+    url: "/",
   },
   twitter: {
     card: "summary_large_image",

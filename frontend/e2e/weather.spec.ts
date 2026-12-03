@@ -144,6 +144,23 @@ test.describe("data & sources", () => {
     await expect(page.getByRole("link", { name: "Open API docs" })).toHaveAttribute("href", "/docs");
     await expect(page.getByText("Security")).toBeVisible();
   });
+
+  test("serves crawl metadata and a branded 404", async ({ page, request }) => {
+    const robots = await request.get("/robots.txt");
+    expect(robots.ok()).toBe(true);
+    expect(await robots.text()).toContain("Sitemap:");
+
+    const sitemap = await request.get("/sitemap.xml");
+    expect(sitemap.ok()).toBe(true);
+    expect(await sitemap.text()).toContain("<urlset");
+
+    const manifest = await request.get("/manifest.webmanifest");
+    expect(manifest.ok()).toBe(true);
+
+    const response = await page.goto("/this-page-does-not-exist", { waitUntil: "domcontentloaded" });
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: /drifted off the map/ })).toBeVisible();
+  });
 });
 
 test.describe("responsive shell", () => {
