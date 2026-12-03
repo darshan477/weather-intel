@@ -42,7 +42,7 @@ test.describe("dashboard", () => {
     // Air quality, stats and provenance.
     await expect(page.getByRole("heading", { name: "Air quality" })).toBeVisible();
     await expect(page.getByText("Data sources")).toBeVisible();
-    await expect(page.getByText(/Open-Meteo/).first()).toBeVisible();
+    await expect(page.getByText(/Open-Meteo/).filter({ visible: true }).first()).toBeVisible();
 
     expect(errors).toEqual([]);
   });
@@ -86,13 +86,16 @@ test.describe("dashboard", () => {
 });
 
 test.describe("weather map", () => {
-  test("renders the basemap, global field and all four layers", async ({ page }) => {
+  test("renders the basemap, global field and all four layers", async ({ page, isMobile }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
 
     await visit(page, "/map");
     await expect(page.getByRole("heading", { name: "Weather map" })).toBeVisible();
-    await expect(page.getByText(/global sample/)).toBeVisible({ timeout: 60_000 });
+    if (!isMobile) {
+      // The legend is a desktop-only overlay (`hidden sm:block`).
+      await expect(page.getByText(/global sample/)).toBeVisible({ timeout: 60_000 });
+    }
 
     // MapLibre canvas exists and is painted.
     await expect(page.locator(".maplibregl-canvas")).toBeVisible();
@@ -108,9 +111,15 @@ test.describe("weather map", () => {
     ] as const;
 
     for (const [button, legend] of layers) {
-      await page.getByRole("button", { name: button, exact: true }).click();
-      // The legend is rendered uppercase by CSS, so compare case-insensitively.
-      await expect(page.getByText(new RegExp(`^${legend}$`, "i")).first()).toBeVisible({ timeout: 45_000 });
+      const control = page.getByRole("button", { name: button, exact: true });
+      await control.click();
+      if (isMobile) {
+        // The legend is hidden on phones, so verify the selected state instead.
+        await expect(control).toHaveAttribute("aria-pressed", "true");
+      } else {
+        // The legend is rendered uppercase by CSS, so compare case-insensitively.
+        await expect(page.getByText(new RegExp(`^${legend}$`, "i")).first()).toBeVisible({ timeout: 45_000 });
+      }
     }
 
     // Inspect a point: real reverse-geocoded place panel appears.
