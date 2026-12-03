@@ -1,4 +1,7 @@
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+// Empty by default: requests go to the same origin and Next rewrites them to
+// the FastAPI backend (see next.config.ts). Set an absolute URL only when the
+// API is deployed on a different host.
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
 
 export class ApiError extends Error {
   status: number;

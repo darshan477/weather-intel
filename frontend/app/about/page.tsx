@@ -38,7 +38,8 @@ interface MetaResponse {
   definitions: Record<string, string>;
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+// Same-origin by default; Next proxies /api, /docs and /health to FastAPI.
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
 
 async function loadMeta(): Promise<MetaResponse | null> {
   try {

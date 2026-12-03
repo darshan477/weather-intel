@@ -11,7 +11,8 @@ cities, no fabricated alerts.
 | **Backend** | Python 3.11+ · FastAPI · Uvicorn · SQLAlchemy (async) |
 | **Data** | Open-Meteo (forecast, CAMS air quality, geocoding) · OpenStreetMap Nominatim (reverse geocoding) · OpenWeather (optional official alerts + hi-res tiles) |
 | **Database** | SQLite for zero-config local use · PostgreSQL / Supabase in production |
-| **Local URLs** | App `http://localhost:3000` · API `http://localhost:8000` · Docs `http://localhost:8000/docs` |
+| **Local URL** | Everything at `http://localhost:3000` — app, API (`/api/v1`), health (`/health`) and docs (`/docs`) |
+| **Internal** | FastAPI runs on `:8000`; Next.js proxies it, so you never need a second URL |
 
 ---
 
@@ -23,12 +24,17 @@ cd weather-intel
 ```
 
 The script creates the Python virtual environment and installs frontend dependencies on first
-run, starts both servers as detached processes, and waits until they answer. Then open:
+run, starts both servers as detached processes, and waits until they answer. The app and the API live on a single origin. Open:
 
 - Dashboard — <http://localhost:3000>
 - Weather map — <http://localhost:3000/map>
 - Data & sources — <http://localhost:3000/about>
-- Interactive API docs — <http://localhost:8000/docs>
+- Interactive API docs — <http://localhost:3000/docs>
+- Health — <http://localhost:3000/health>
+
+The backend still listens on `127.0.0.1:8000`, but only the Next.js server talks to it:
+`/api/v1/*`, `/health`, `/docs`, `/redoc` and `/openapi.json` are proxied, so the browser
+uses one origin and no CORS configuration is involved.
 
 Stop everything with `.\stop.ps1`.
 
@@ -85,7 +91,8 @@ No API key is required: Open-Meteo and Nominatim are open services.
 
 ## API
 
-Base URL `http://localhost:8000`, prefix `/api/v1`, OpenAPI at `/docs`.
+Everything is reachable from the app origin (`http://localhost:3000`); the FastAPI process
+listens on `:8000` internally.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -106,7 +113,7 @@ Base URL `http://localhost:8000`, prefix `/api/v1`, OpenAPI at `/docs`.
 Example:
 
 ```bash
-curl "http://localhost:8000/api/v1/weather?lat=51.5072&lon=-0.1276&name=London&country=United%20Kingdom&country_code=GB"
+curl "http://localhost:3000/api/v1/weather?lat=51.5072&lon=-0.1276&name=London&country=United%20Kingdom&country_code=GB"
 ```
 
 Every weather response carries `retrieved_at`, `observation_time`, `sources[]`, `cache` and a
@@ -137,10 +144,11 @@ Copy the example files and edit them. **Never commit `.env`.**
 
 `frontend/.env.local`
 
-| Variable | Default |
-|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` |
-| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` |
+| Variable | Default | Notes |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | empty | Empty means same origin (recommended). Set only if the API is on another host |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Canonical site URL |
+| `BACKEND_URL` | `http://127.0.0.1:8000` | Server-side proxy target for `/api`, `/docs`, `/health` |
 
 Secrets stay server-side: the browser only ever talks to the FastAPI backend.
 
@@ -154,7 +162,7 @@ The URL is normalised to `postgresql+asyncpg://` and `sslmode` is translated for
 
 ### Deploying
 
-- **Frontend** → Vercel: set `NEXT_PUBLIC_API_URL` to the deployed API URL. The CORS config already allows `*.vercel.app` origins.
+- **Frontend** → Vercel: set `BACKEND_URL` to the deployed API URL (server-side proxy target) and leave `NEXT_PUBLIC_API_URL` empty so the browser stays on one origin. The CORS config also allows `*.vercel.app` origins.
 - **Backend** → Render / Railway / Fly.io: set the env vars above, run `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 - **Database** → Supabase Postgres.
 

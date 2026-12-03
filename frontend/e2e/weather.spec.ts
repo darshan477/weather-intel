@@ -141,10 +141,7 @@ test.describe("data & sources", () => {
     await visit(page, "/about");
     await expect(page.getByRole("heading", { name: /Transparent by design/ })).toBeVisible();
     await expect(page.getByText("Where the data comes from")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open API docs" })).toHaveAttribute(
-      "href",
-      "http://localhost:8000/docs",
-    );
+    await expect(page.getByRole("link", { name: "Open API docs" })).toHaveAttribute("href", "/docs");
     await expect(page.getByText("Security")).toBeVisible();
   });
 });
