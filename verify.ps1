@@ -1,15 +1,12 @@
 <#
-    Weather Intelligence — verify the full stack.
+    Weather Intelligence - verify the full stack.
 
     Ensures the backend (:8000) and frontend (:3000) are running, then executes
-    the Playwright end-to-end suite against them. Any extra arguments are passed
+    the Playwright end-to-end suite against them. Extra arguments are passed
     straight through to `playwright test`, for example:
 
         .\verify.ps1 --project=desktop -g "dashboard"
         .\verify.ps1 --project=mobile
-
-    Requires both servers to be started at least once with .\start.ps1 so that
-    dependencies exist.
 #>
 param([Parameter(ValueFromRemainingArguments = $true)] [string[]] $PlaywrightArgs)
 
@@ -34,7 +31,7 @@ function Wait-Port([int]$port, [int]$seconds = 60) {
 if (-not (Test-Port 8000)) {
     Write-Host "-> Backend not running, starting it"
     $python = Join-Path $root "backend\.venv\Scripts\python.exe"
-    if (-not (Test-Path $python)) { throw "Run .\start.ps1 first to create the virtual environment." }
+    if (-not (Test-Path $python)) { throw "Run .\start.bat first to create the virtual environment." }
     Start-Process -FilePath $python `
         -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000" `
         -WorkingDirectory (Join-Path $root "backend") -WindowStyle Hidden `

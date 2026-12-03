@@ -3,16 +3,15 @@ $ports = @(8000, 3000)
 foreach ($port in $ports) {
     $connections = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue
     if (-not $connections) {
-        Write-Host "â†’ Nothing listening on :$port"
+        Write-Host "-> Nothing listening on :$port"
         continue
     }
-    foreach ($pid in ($connections | Select-Object -ExpandProperty OwningProcess -Unique)) {
-        $proc = Get-Process -Id $pid -ErrorAction SilentlyContinue
+    foreach ($processId in ($connections | Select-Object -ExpandProperty OwningProcess -Unique)) {
+        $proc = Get-Process -Id $processId -ErrorAction SilentlyContinue
         if ($proc) {
-            Write-Host "â†’ Stopping $($proc.ProcessName) (PID $pid) on :$port"
-            Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue
+            Write-Host "-> Stopping $($proc.ProcessName) (PID $processId) on :$port"
+            Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
         }
     }
 }
 Write-Host "Done."
-

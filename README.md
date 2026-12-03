@@ -16,10 +16,12 @@ cities, no fabricated alerts.
 
 ---
 
-## Quick start (Windows PowerShell)
+## Quick start (Windows)
+
+Double-click **`start.bat`**, or from PowerShell:
 
 ```powershell
-cd weather-intel
+cd "$HOME\OneDrive\Documents\Default Project\weather-intel"
 .\start.ps1
 ```
 

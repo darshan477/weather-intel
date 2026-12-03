@@ -1,12 +1,12 @@
 ﻿<#
-    Weather Intelligence â€” one-command local launcher (Windows PowerShell).
+    Weather Intelligence - one-command local launcher (Windows PowerShell).
 
     Starts:
-      â€¢ FastAPI backend  http://localhost:8000  (docs at /docs)
-      â€¢ Next.js frontend http://localhost:3000
+      - FastAPI backend   http://127.0.0.1:8000  (internal; proxied by Next.js)
+      - Next.js frontend  http://localhost:3000  (app, API, docs, health)
 
     Both run as detached processes with logs in %TEMP%\wi-logs, so they keep
-    running after this window closes. Stop them with .\stop.ps1
+    running after this window closes. Stop them with .\stop.bat
 #>
 
 $ErrorActionPreference = "Stop"
@@ -18,18 +18,28 @@ function Test-Port([int]$port) {
     return [bool](Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
 }
 
-# â”€â”€ Backend â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function Wait-Port([int]$port, [int]$seconds = 90) {
+    $deadline = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-Port $port) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    return $false
+}
+
+# --- Backend ---------------------------------------------------------------
 if (Test-Port 8000) {
-    Write-Host "â†’ Backend already listening on :8000"
+    Write-Host "-> Backend already listening on :8000"
 } else {
     $python = Join-Path $root "backend\.venv\Scripts\python.exe"
     if (-not (Test-Path $python)) {
-        Write-Host "â†’ Creating Python virtual environment (first run)â€¦"
+        Write-Host "-> Creating Python virtual environment (first run)"
         $systemPython = (Get-Command python -ErrorAction SilentlyContinue).Source
         if (-not $systemPython) { throw "Python not found on PATH. Install Python 3.11+ and retry." }
         & $systemPython -m venv (Join-Path $root "backend\.venv")
+        & (Join-Path $root "backend\.venv\Scripts\python.exe") -m pip install --quiet -r (Join-Path $root "backend\requirements.txt")
     }
-    Write-Host "â†’ Starting FastAPI on http://localhost:8000"
+    Write-Host "-> Starting FastAPI on http://127.0.0.1:8000"
     Start-Process -FilePath $python `
         -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000" `
         -WorkingDirectory (Join-Path $root "backend") -WindowStyle Hidden `
@@ -37,41 +47,51 @@ if (Test-Port 8000) {
         -RedirectStandardError (Join-Path $logDir "backend.err.log")
 }
 
-# â”€â”€ Frontend â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# --- Frontend --------------------------------------------------------------
 if (Test-Port 3000) {
-    Write-Host "â†’ Frontend already listening on :3000"
+    Write-Host "-> Frontend already listening on :3000"
 } else {
     $node = (Get-Command node -ErrorAction SilentlyContinue).Source
     if (-not $node) { throw "Node.js not found on PATH. Install Node.js 20+ and retry." }
     if (-not (Test-Path (Join-Path $root "frontend\node_modules"))) {
-        Write-Host "â†’ Installing frontend dependencies (first run, may take a few minutes)â€¦"
+        Write-Host "-> Installing frontend dependencies (first run, may take a few minutes)"
         Push-Location (Join-Path $root "frontend")
         npm install
         Pop-Location
     }
-    Write-Host "â†’ Starting Next.js on http://localhost:3000"
+    Write-Host "-> Starting Next.js on http://localhost:3000"
     Start-Process -FilePath $node `
-        -ArgumentList "node_modules\next\dist\bin\next", "dev", "-p", "3000" `
+        -ArgumentList "node_modules\next\dist\bin\next", "start", "-p", "3000" `
         -WorkingDirectory (Join-Path $root "frontend") -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $logDir "frontend.out.log") `
         -RedirectStandardError (Join-Path $logDir "frontend.err.log")
 }
 
-Write-Host ""
-Write-Host "Waiting for both servicesâ€¦"
-$deadline = (Get-Date).AddSeconds(90)
-while ((Get-Date) -lt $deadline) {
-    $api = Test-Port 8000
-    $web = Test-Port 3000
-    if ($api -and $web) { break }
-    Start-Sleep -Seconds 2
+$apiUp = Wait-Port 8000 120
+$webUp = Wait-Port 3000 120
+
+# Verify the whole stack through the single public origin.
+$healthy = $false
+if ($apiUp -and $webUp) {
+    try {
+        $response = Invoke-WebRequest -Uri "http://localhost:3000/health" -UseBasicParsing -TimeoutSec 20
+        $healthy = $response.StatusCode -eq 200
+    } catch {
+        $healthy = $false
+    }
 }
 
 Write-Host ""
+if ($healthy) {
+    Write-Host "  Ready: http://localhost:3000"
+} else {
+    Write-Host "  Warning: not healthy yet. Check the logs in $logDir"
+}
+Write-Host ""
 Write-Host "  Dashboard   http://localhost:3000"
 Write-Host "  Weather map http://localhost:3000/map"
-Write-Host "  API docs    http://localhost:8000/docs"
+Write-Host "  Data        http://localhost:3000/about"
+Write-Host "  API docs    http://localhost:3000/docs"
 Write-Host "  Logs        $logDir"
 Write-Host ""
-Write-Host "Stop everything with: .\stop.ps1"
-
+Write-Host "Stop everything with: .\stop.bat"

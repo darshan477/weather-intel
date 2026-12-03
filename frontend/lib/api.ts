@@ -77,6 +77,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       code = d.code || code;
       service = d.service;
     }
+    // The Next.js proxy answers 5xx when the FastAPI process is unreachable.
+    if (response.status >= 500 && !service) {
+      message = "The weather API is not responding. Start the backend (start.bat) and reload.";
+      code = "backend_unavailable";
+    }
     throw new ApiError(message, response.status, code, service);
   }
 
